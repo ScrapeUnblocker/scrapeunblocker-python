@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 (2026-12-08)
+
+- New `screenshot(url, *, full_page, format, proxy_country, steps, session)` (sync and async) for the API's `screenshot` parameter: the page is rendered in a real browser and comes back as an image. `full_page=True` captures the whole page instead of the visible window (cut at 16,000 px); `format` is `"png"` (default) or `"jpeg"` (`"jpg"` accepted; anything else raises `ValueError` before a request is sent). It returns a `Screenshot` with `content` (the image bytes), `content_type`, `format` (from the `Content-Type`: a PNG over 10 MB comes back as a JPEG), `width`, `height`, `clipped`, `origin_status`, `session_changed` and a `save(path)` helper.
+- A target page that answers 404 or 410 raises `TargetNotFoundError` as with the other page methods (billed); its new `screenshot` attribute holds the image of the not-found page, and `html` and `body` are `None` then. A 502 (the page loaded but the screenshot could not be taken, not billed) raises `ServerError` after the usual retries; a 200 that is not an image raises `APIError`.
+
+No breaking changes.
+
 ## 0.23.0 (2026-12-08)
 
 - Removed `shopee_search` and `shopee_product`: the API deactivated the Shopee plugin on 2026-12-08, and `/marketplace/shopee-search` and `/marketplace/shopee-product` now answer 410 Gone (not billed).

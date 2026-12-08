@@ -24,6 +24,7 @@ from scrapeunblocker import (
     QuotaExceededError,
     RateLimitError,
     ScrapeUnblockerError,
+    ServerError,
     StepFailedError,
     TargetNotFoundError,
     UnsupportedContentError,
@@ -1254,3 +1255,242 @@ def test_invalid_session_id_raises_validation_error():
     with make_client() as su:
         with pytest.raises(ValidationError):
             su.get_page_source("https://example.com", session="no spaces")
+
+
+# -- screenshot ----------------------------------------------------------------
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
+
+
+def _image(content=PNG, content_type="image/png", status=200, **headers):
+    base = {"Content-Type": content_type, "X-Screenshot-Width": "1280",
+            "X-Screenshot-Height": "720"}
+    base.update(headers)
+    return httpx.Response(status, content=content, headers=base)
+
+
+def _query(route):
+    return parse_qs(urlparse(str(route.calls.last.request.url)).query)
+
+
+@respx.mock
+def test_screenshot_returns_the_png():
+    from scrapeunblocker import Screenshot
+
+    route = respx.post(f"{BASE}/getPageSource").mock(return_value=_image())
+    with make_client() as su:
+        shot = su.screenshot("https://example.com")
+    assert isinstance(shot, Screenshot)
+    assert shot.content == PNG
+    assert shot.content_type == "image/png" and shot.format == "png"
+    assert shot.width == 1280 and shot.height == 720
+    assert shot.clipped is False
+    assert shot.origin_status is None
+    assert shot.session_changed is False
+    # Only the parameters that differ from the API's defaults are sent.
+    assert _query(route) == {"url": ["https://example.com"], "screenshot": ["true"]}
+
+
+@respx.mock
+@pytest.mark.parametrize("fmt", ["jpeg", "jpg", "JPEG"])
+def test_screenshot_full_page_jpeg_clipped(fmt):
+    route = respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(JPEG, "image/jpeg", **{
+            "X-Screenshot-Height": "16000", "X-Screenshot-Clipped": "true"})
+    )
+    with make_client() as su:
+        shot = su.screenshot("https://example.com", full_page=True, format=fmt)
+    assert shot.content == JPEG and shot.format == "jpeg"
+    assert shot.height == 16000 and shot.clipped is True
+    query = _query(route)
+    assert query["screenshot_full_page"] == ["true"]
+    assert query["screenshot_format"] == ["jpeg"]
+
+
+@respx.mock
+def test_screenshot_reports_a_png_that_came_back_as_jpeg():
+    # A PNG over 10 MB is sent as a JPEG; format follows the Content-Type.
+    respx.post(f"{BASE}/getPageSource").mock(return_value=_image(JPEG, "image/jpeg"))
+    with make_client() as su:
+        shot = su.screenshot("https://example.com", full_page=True)
+    assert shot.format == "jpeg"
+
+
+@respx.mock
+def test_screenshot_sends_steps_session_and_country():
+    route = respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(**{"X-Session-Changed": "true"})
+    )
+    steps = [{"action": "click", "selector": "#accept"}, {"action": "wait", "value": 500}]
+    with make_client() as su:
+        shot = su.screenshot("https://example.com", steps=steps, session="s1",
+                             proxy_country="DE")
+    assert shot.session_changed is True
+    query = _query(route)
+    assert json.loads(query["steps"][0]) == steps
+    assert query["session"] == ["s1"]
+    assert query["proxy_country"] == ["DE"]
+    assert "screenshot_format" not in query and "screenshot_full_page" not in query
+
+
+@respx.mock
+def test_screenshot_without_size_headers():
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=httpx.Response(200, content=PNG, headers={"Content-Type": "image/png"})
+    )
+    with make_client() as su:
+        shot = su.screenshot("https://example.com")
+    assert shot.width is None and shot.height is None
+
+
+def test_screenshot_rejects_an_unknown_format():
+    with make_client() as su:
+        with pytest.raises(ValueError):
+            su.screenshot("https://example.com", format="gif")
+
+
+@respx.mock
+def test_screenshot_save_writes_the_bytes(tmp_path):
+    respx.post(f"{BASE}/getPageSource").mock(return_value=_image())
+    with make_client() as su:
+        shot = su.screenshot("https://example.com")
+    target = tmp_path / "page.png"
+    shot.save(target)
+    assert target.read_bytes() == PNG
+
+
+@respx.mock
+@pytest.mark.parametrize("status", [404, 410])
+def test_screenshot_of_a_missing_page_raises_with_the_image(status):
+    route = respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(status=status, **{
+            "X-Origin-Status": str(status),
+            "X-Destination-URL": "https://example.com/gone"})
+    )
+    with make_client() as su:
+        with pytest.raises(TargetNotFoundError) as info:
+            su.screenshot("https://example.com/gone")
+    err = info.value
+    assert err.origin_status == status
+    assert err.html is None and err.body is None
+    assert err.destination_url == "https://example.com/gone"
+    assert err.screenshot.content == PNG
+    assert err.screenshot.origin_status == status
+    assert err.screenshot.width == 1280
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_screenshot_legacy_200_with_origin_status():
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(**{"X-Origin-Status": "404"})
+    )
+    with make_client() as su:
+        shot = su.screenshot("https://example.com/gone")
+    assert shot.origin_status == 404 and shot.content == PNG
+
+
+@respx.mock
+def test_screenshot_502_is_an_error_not_an_image(monkeypatch):
+    monkeypatch.setattr(Client, "_sleep", staticmethod(lambda attempt: None))
+    route = respx.post(f"{BASE}/getPageSource").mock(
+        return_value=httpx.Response(502, text="Screenshot failed: the page loaded but "
+                                    "could not be captured. Not billed.",
+                                    headers={"Content-Type": "text/plain"})
+    )
+    with make_client() as su:
+        with pytest.raises(ServerError) as info:
+            su.screenshot("https://example.com")
+    assert info.value.status_code == 502
+    assert "could not be captured" in info.value.body
+    # A 502 is transient: retried like any other call before it surfaces.
+    assert route.call_count == 3
+
+
+@respx.mock
+def test_screenshot_422_raises_validation_error():
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=httpx.Response(422, json={
+            "detail": "screenshot=true cannot be combined with parsed_data"})
+    )
+    with make_client() as su:
+        with pytest.raises(ValidationError) as info:
+            su.screenshot("https://example.com")
+    assert not isinstance(info.value, StepFailedError)
+    assert "cannot be combined" in info.value.body
+
+
+@respx.mock
+def test_screenshot_step_failure_raises_step_failed():
+    body = dict(error="step_failed", step_index=0, action="click", reason="not found",
+                selector="#accept", html="<html/>")
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=httpx.Response(422, text=json.dumps(body))
+    )
+    with make_client() as su:
+        with pytest.raises(StepFailedError) as info:
+            su.screenshot("https://example.com", steps=[{"action": "click", "selector": "#accept"}])
+    assert info.value.selector == "#accept"
+
+
+@respx.mock
+def test_screenshot_403_raises_blocked():
+    respx.post(f"{BASE}/getPageSource").mock(return_value=httpx.Response(403, text="Blocked"))
+    with make_client() as su:
+        with pytest.raises(BlockedError):
+            su.screenshot("https://example.com")
+
+
+@respx.mock
+def test_screenshot_that_is_not_an_image_raises():
+    # A host that does not know screenshot=true answers with the page's HTML.
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=httpx.Response(200, text="<html>hi</html>",
+                                    headers={"Content-Type": "text/html"})
+    )
+    with make_client() as su:
+        with pytest.raises(APIError) as info:
+            su.screenshot("https://example.com")
+    assert "text/html" in str(info.value)
+
+
+@respx.mock
+def test_get_page_source_404_image_body_is_not_a_screenshot():
+    # Only a screenshot call turns an image 404 into a .screenshot.
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(status=404, **{"X-Origin-Status": "404"})
+    )
+    with make_client() as su:
+        with pytest.raises(TargetNotFoundError) as info:
+            su.get_page_source("https://example.com/gone")
+    assert info.value.screenshot is None
+
+
+@respx.mock
+async def test_async_screenshot():
+    route = respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(JPEG, "image/jpeg", **{"X-Screenshot-Clipped": "true"})
+    )
+    async with AsyncClient(api_key="test-key") as su:
+        shot = await su.screenshot("https://example.com", full_page=True, format="jpeg",
+                                   session="s1")
+    assert shot.content == JPEG and shot.format == "jpeg" and shot.clipped is True
+    assert _query(route) == {
+        "url": ["https://example.com"],
+        "screenshot": ["true"],
+        "screenshot_full_page": ["true"],
+        "screenshot_format": ["jpeg"],
+        "session": ["s1"],
+    }
+
+
+@respx.mock
+async def test_async_screenshot_of_a_missing_page():
+    respx.post(f"{BASE}/getPageSource").mock(
+        return_value=_image(status=404, **{"X-Origin-Status": "404"})
+    )
+    async with AsyncClient(api_key="test-key") as su:
+        with pytest.raises(TargetNotFoundError) as info:
+            await su.screenshot("https://example.com/gone")
+    assert info.value.screenshot.content == PNG

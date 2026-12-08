@@ -12,7 +12,7 @@ from . import _base
 from .exceptions import ConnectionError as SUConnectionError
 from .exceptions import ScrapeTimeoutError
 from ._plugins import _AsyncPluginMethods
-from .models import CapturedPage, PageHeaders, PageResult, ParsedPage
+from .models import CapturedPage, PageHeaders, PageResult, ParsedPage, Screenshot
 from .version import __version__
 
 
@@ -340,6 +340,34 @@ class AsyncClient(_AsyncPluginMethods):
         return CapturedPage.from_response(
             response.json(), session_changed=_base.session_changed(response)
         )
+
+    async def screenshot(
+        self,
+        url: str,
+        *,
+        full_page: bool = False,
+        format: str = "png",
+        proxy_country: Optional[str] = None,
+        steps: Optional[List[Dict[str, Any]]] = None,
+        session: Optional[str] = None,
+    ) -> Screenshot:
+        """Render a URL in a real browser and return an image of the page.
+
+        See :meth:`Client.screenshot`.
+        """
+        image_format = _base.screenshot_format(format)
+        params = _base.build_params(
+            url=url,
+            screenshot=True,
+            screenshot_full_page=True if full_page else None,
+            # PNG is the API's default, so it is only sent for JPEG.
+            screenshot_format=image_format if image_format != "png" else None,
+            proxy_country=proxy_country,
+            steps=json.dumps(steps) if steps is not None else None,
+            session=session,
+        )
+        response = await self._request("/getPageSource", params)
+        return _base.decode_screenshot(response)
 
     async def serp(
         self,

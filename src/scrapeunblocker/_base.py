@@ -36,7 +36,7 @@ from .exceptions import (
     UpstreamOutageError,
     ValidationError,
 )
-from .models import XhrCall
+from .models import Screenshot, XhrCall
 
 DEFAULT_BASE_URL = "https://api.scrapeunblocker.com"
 DEFAULT_TIMEOUT = 180.0
@@ -74,6 +74,52 @@ def session_changed(response: httpx.Response) -> bool:
     get the page (or was busy) and the session moved to another one.
     """
     return response.headers.get(SESSION_CHANGED_HEADER, "").strip().lower() == "true"
+
+
+SCREENSHOT_FORMATS = {"png": "png", "jpeg": "jpeg", "jpg": "jpeg"}
+
+
+def screenshot_format(fmt: str) -> str:
+    """Normalise a screenshot ``format`` (``png``, ``jpeg`` or ``jpg``).
+
+    Raises ``ValueError`` before any request is sent for anything else.
+    """
+    normalised = SCREENSHOT_FORMATS.get(str(fmt).strip().lower())
+    if normalised is None:
+        raise ValueError(f"format must be 'png' or 'jpeg', not {fmt!r}")
+    return normalised
+
+
+def _is_image(response: httpx.Response) -> bool:
+    content_type = response.headers.get("content-type", "")
+    return content_type.split(";")[0].strip().lower().startswith("image/")
+
+
+def _is_screenshot_call(response: httpx.Response) -> bool:
+    try:
+        request = response.request
+    except RuntimeError:  # a response built without a request
+        return False
+    return request.url.params.get("screenshot") == "true"
+
+
+def decode_screenshot(response: httpx.Response) -> Screenshot:
+    """Turn a successful ``screenshot=true`` response into a :class:`Screenshot`.
+
+    A 2xx that is not an image means the API host did not take the
+    screenshot (e.g. one that does not know the parameter yet and sent the
+    page's HTML), so it raises :class:`APIError` instead of handing back
+    bytes that are not an image.
+    """
+    if not _is_image(response):
+        content_type = response.headers.get("content-type") or "no Content-Type"
+        raise APIError(
+            f"Expected an image from a screenshot call, but the API answered "
+            f"with {content_type}.",
+            status_code=response.status_code,
+            body=response.text,
+        )
+    return Screenshot.from_response(response.content, response.headers)
 
 
 def user_agent(version: str) -> str:
@@ -150,6 +196,19 @@ def _target_not_found_error(
         origin_status = int(origin)
     except ValueError:
         origin_status = status
+    message = (
+        f"Target page does not exist (HTTP {origin_status}). This is the "
+        "target's own answer, not a block; the call is billed."
+    )
+    if _is_image(response) and _is_screenshot_call(response):
+        # The body is the image of the not-found page, not text.
+        return TargetNotFoundError(
+            message,
+            status_code=status,
+            origin_status=origin_status,
+            destination_url=response.headers.get("x-destination-url"),
+            screenshot=Screenshot.from_response(response.content, response.headers),
+        )
     html: Optional[str] = body
     try:
         data = json.loads(body or "")
@@ -158,10 +217,6 @@ def _target_not_found_error(
     if isinstance(data, dict):
         page = data.get("html")
         html = page if isinstance(page, str) else None
-    message = (
-        f"Target page does not exist (HTTP {origin_status}). This is the "
-        "target's own answer, not a block; the call is billed."
-    )
     return TargetNotFoundError(
         message,
         status_code=status,

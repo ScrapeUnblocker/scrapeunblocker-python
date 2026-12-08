@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json as _json
+import os
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Mapping, Optional, Union
 
 
 @dataclass
@@ -225,3 +226,82 @@ class PageResult:
             raw=payload,
             session_changed=session_changed,
         )
+
+
+def _int_header(headers: Mapping[str, str], name: str) -> Optional[int]:
+    value = headers.get(name)
+    if value is None:
+        return None
+    try:
+        return int(value.strip())
+    except ValueError:
+        return None
+
+
+def _image_format(content_type: str) -> Optional[str]:
+    """``"png"`` or ``"jpeg"`` from a ``Content-Type``, else ``None``."""
+    mime = content_type.split(";")[0].strip().lower()
+    if mime == "image/png":
+        return "png"
+    if mime in ("image/jpeg", "image/jpg"):
+        return "jpeg"
+    return None
+
+
+@dataclass
+class Screenshot:
+    """An image of the rendered page (``screenshot=True``).
+
+    Attributes:
+        content: The image bytes exactly as the API sent them.
+        content_type: The response's ``Content-Type``, e.g. ``"image/png"``.
+        format: ``"png"`` or ``"jpeg"``, read from ``content_type``. A PNG
+            over 10 MB comes back as a JPEG, so check this rather than
+            assuming the format you asked for.
+        width: The image width in pixels (``X-Screenshot-Width``), or
+            ``None`` when the API did not send it.
+        height: The image height in pixels (``X-Screenshot-Height``), or
+            ``None`` when the API did not send it.
+        clipped: ``True`` when a full-page screenshot was cut at 16,000 px
+            (``X-Screenshot-Clipped: true``).
+        origin_status: The status the target answered with when the API
+            marked it (``X-Origin-Status``), e.g. ``404`` on the image of a
+            not-found page; otherwise ``None``.
+        session_changed: ``True`` when the call named a ``session`` and was
+            answered through a different IP than the session's (the
+            ``X-Session-Changed: true`` response header). Always ``False``
+            without a ``session``.
+    """
+
+    content: bytes
+    content_type: str
+    format: Optional[str]
+    width: Optional[int]
+    height: Optional[int]
+    clipped: bool = False
+    origin_status: Optional[int] = None
+    session_changed: bool = False
+
+    @classmethod
+    def from_response(
+        cls, content: bytes, headers: Mapping[str, str]
+    ) -> "Screenshot":
+        """Build from the response body and headers (case-insensitive mapping)."""
+        content_type = headers.get("content-type") or ""
+        return cls(
+            content=content,
+            content_type=content_type,
+            format=_image_format(content_type),
+            width=_int_header(headers, "x-screenshot-width"),
+            height=_int_header(headers, "x-screenshot-height"),
+            clipped=(headers.get("x-screenshot-clipped") or "").strip().lower() == "true",
+            origin_status=_int_header(headers, "x-origin-status"),
+            session_changed=(
+                (headers.get("x-session-changed") or "").strip().lower() == "true"
+            ),
+        )
+
+    def save(self, path: Union[str, os.PathLike[str]]) -> None:
+        """Write the image bytes to ``path``."""
+        with open(path, "wb") as handle:
+            handle.write(self.content)

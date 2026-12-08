@@ -9,7 +9,10 @@ hand.
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import TYPE_CHECKING, Any, List, Optional
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .models import Screenshot
 
 
 class ScrapeUnblockerError(Exception):
@@ -155,8 +158,9 @@ class NotFoundError(APIError):
 class TargetNotFoundError(NotFoundError):
     """The target page itself does not exist (HTTP 404 or 410).
 
-    Raised by ``get_page_source()`` / ``get_parsed()`` / ``get_image()`` when
-    the site you asked for answered 404 or 410 on its own. The API passes that status through and
+    Raised by ``get_page_source()`` / ``get_parsed()`` / ``get_image()`` /
+    ``screenshot()`` when the site you asked for answered 404 or 410 on its
+    own. The API passes that status through and
     marks it with the ``X-Origin-Status`` header, which is how this is told
     apart from an API-side 404. It is the target's final answer, not a block,
     so it is never retried - and the call is billed, because the page was
@@ -168,6 +172,10 @@ class TargetNotFoundError(NotFoundError):
             ``None`` when the response body is a parsed-data JSON payload.
         destination_url: The URL the target answered for, when the API sent
             it (``X-Destination-URL``).
+        screenshot: With ``screenshot()``: the
+            :class:`~scrapeunblocker.Screenshot` of the target's not-found
+            page (``html`` and ``body`` are then ``None``); otherwise
+            ``None``.
     """
 
     def __init__(
@@ -179,11 +187,13 @@ class TargetNotFoundError(NotFoundError):
         origin_status: int,
         html: Optional[str] = None,
         destination_url: Optional[str] = None,
+        screenshot: Optional["Screenshot"] = None,
     ):
         super().__init__(message, status_code=status_code, body=body)
         self.origin_status = origin_status
         self.html = html
         self.destination_url = destination_url
+        self.screenshot = screenshot
 
 
 class BrowserTimeoutError(APIError):

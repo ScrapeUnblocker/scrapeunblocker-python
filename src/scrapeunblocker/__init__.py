@@ -38,7 +38,14 @@ from .exceptions import (
     UpstreamOutageError,
     ValidationError,
 )
-from .models import CapturedPage, PageHeaders, PageResult, ParsedPage, XhrCall
+from .models import (
+    CapturedPage,
+    PageHeaders,
+    PageResult,
+    ParsedPage,
+    Screenshot,
+    XhrCall,
+)
 from .version import __version__
 
 __all__ = [
@@ -49,6 +56,7 @@ __all__ = [
     "PageHeaders",
     "CapturedPage",
     "XhrCall",
+    "Screenshot",
     "ScrapeUnblockerError",
     "APIError",
     "AuthenticationError",

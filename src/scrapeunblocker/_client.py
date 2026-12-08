@@ -12,7 +12,7 @@ from . import _base
 from .exceptions import ConnectionError as SUConnectionError
 from .exceptions import ScrapeTimeoutError
 from ._plugins import _PluginMethods
-from .models import CapturedPage, PageHeaders, PageResult, ParsedPage
+from .models import CapturedPage, PageHeaders, PageResult, ParsedPage, Screenshot
 from .version import __version__
 
 
@@ -231,8 +231,9 @@ class Client(_PluginMethods):
                 ``proxy_country`` gets a new IP in that country. This method
                 returns the page only, so it does not say whether the IP
                 changed; the results of :meth:`get_parsed`,
-                :meth:`get_page_with_cookies`, :meth:`get_page_with_headers`
-                and :meth:`get_page_with_xhr` carry ``session_changed``.
+                :meth:`get_page_with_cookies`, :meth:`get_page_with_headers`,
+                :meth:`get_page_with_xhr` and :meth:`screenshot` carry
+                ``session_changed``.
 
         Returns:
             The page HTML as a string, or the parsed JSON ``dict`` when
@@ -508,6 +509,72 @@ class Client(_PluginMethods):
         return CapturedPage.from_response(
             response.json(), session_changed=_base.session_changed(response)
         )
+
+    def screenshot(
+        self,
+        url: str,
+        *,
+        full_page: bool = False,
+        format: str = "png",
+        proxy_country: Optional[str] = None,
+        steps: Optional[List[Dict[str, Any]]] = None,
+        session: Optional[str] = None,
+    ) -> Screenshot:
+        """Render a URL in a real browser and return an image of the page.
+
+        The page is loaded behind the same anti-bot bypass chain as
+        :meth:`get_page_source` and captured as a PNG or JPEG. The API caps a
+        screenshot call at 90 seconds; the client's default ``timeout``
+        (180 s) leaves room for that, so keep it at 120 s or more if you
+        lower it.
+
+        Args:
+            url: The page to capture.
+            full_page: ``False`` (default) captures the visible window;
+                ``True`` captures the whole page, cut at 16,000 px (the
+                result's ``clipped`` is then ``True``).
+            format: ``"png"`` (default) or ``"jpeg"`` (``"jpg"`` is accepted
+                too). Anything else raises ``ValueError`` before a request is
+                sent. A PNG over 10 MB comes back as a JPEG; the result's
+                ``format`` says which one you got.
+            proxy_country: ISO country code to route through (e.g. ``"US"``).
+            steps: Browser actions run after the page loads and before the
+                capture (accept a cookie banner, open a tab, scroll); same
+                format as :meth:`get_page_source`. A failed step raises
+                :class:`~scrapeunblocker.StepFailedError`.
+            session: Send calls that pass the same id through the same proxy
+                IP; see :meth:`get_page_source`. ``session_changed`` on the
+                result is ``True`` when the call was answered through another
+                IP.
+
+        Returns:
+            A :class:`Screenshot` with ``content`` (the image bytes),
+            ``content_type``, ``format``, ``width``, ``height``, ``clipped``,
+            ``origin_status`` and ``session_changed``, plus ``save(path)``.
+
+        Raises:
+            TargetNotFoundError: The target page itself answered 404 or 410.
+                The call is billed; the image of the not-found page is on
+                ``.screenshot``.
+            BlockedError: The target blocked every bypass path (403, not
+                billed).
+            ValidationError: Bad parameters (422).
+            ServerError: The page loaded but the screenshot could not be taken
+                (502, not billed), or the API timed out (504).
+        """
+        image_format = _base.screenshot_format(format)
+        params = _base.build_params(
+            url=url,
+            screenshot=True,
+            screenshot_full_page=True if full_page else None,
+            # PNG is the API's default, so it is only sent for JPEG.
+            screenshot_format=image_format if image_format != "png" else None,
+            proxy_country=proxy_country,
+            steps=json.dumps(steps) if steps is not None else None,
+            session=session,
+        )
+        response = self._request("/getPageSource", params)
+        return _base.decode_screenshot(response)
 
     def serp(
         self,
