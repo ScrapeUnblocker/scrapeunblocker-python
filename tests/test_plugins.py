@@ -182,21 +182,6 @@ def test_google_ads_transparency_and_advertisers():
 
 
 @respx.mock
-def test_shopee_search_and_product():
-    search = respx.post(f"{BASE}/marketplace/shopee-search").mock(
-        return_value=httpx.Response(200, json={"products": []})
-    )
-    product = respx.post(f"{BASE}/marketplace/shopee-product").mock(
-        return_value=httpx.Response(200, json={"title": "Case"})
-    )
-    with Client(api_key="test-key") as su:
-        su.shopee_search("lego", country="my", sort="sales", min_price=10)
-        su.shopee_product(shop_id="442800909", item_id="40270108836", country="sg")
-    assert _query(search) == {"q": ["lego"], "country": ["my"], "sort": ["sales"], "min_price": ["10"]}
-    assert _query(product) == {"shop_id": ["442800909"], "item_id": ["40270108836"], "country": ["sg"]}
-
-
-@respx.mock
 def test_taobao_search_and_product():
     search = respx.post(f"{BASE}/marketplace/taobao-search").mock(
         return_value=httpx.Response(200, json={"products": []})

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 (2026-12-08)
+
+- Removed `shopee_search` and `shopee_product`: the API deactivated the Shopee plugin on 2026-12-08, and `/marketplace/shopee-search` and `/marketplace/shopee-product` now answer 410 Gone (not billed).
+
+Breaking only for code that called these two methods; they no longer return data on any version.
+
 ## 0.22.0 (2026-11-23)
 
 - Sticky sessions: `get_page_source`, `get_markdown`, `get_parsed`, `get_page_with_cookies`, `get_page_with_headers` and `get_page_with_xhr` (sync and async) take a new `session` option for the API's `session` parameter. Calls that pass the same id (1-64 letters, digits, `_`, `.` or `-`) leave through the same proxy IP while the session is in use; it expires after 10 minutes without calls and is private to the API key. The parameter is only sent when set, so other requests are unchanged.
