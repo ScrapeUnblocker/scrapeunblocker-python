@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0 (2026-12-08)
+
+- `google_local` (sync and async) takes `pages` (1-10, default 1): how many result pages to fetch, about 20 businesses each, merged into one `results` list without repeats. Each page that returned new businesses is billed as one request; `pagesFetched` in the response shows how many were. A search can run out of results before `pages`.
+
+No breaking changes.
+
 ## 0.24.0 (2026-12-08)
 
 - New `screenshot(url, *, full_page, format, proxy_country, steps, session)` (sync and async) for the API's `screenshot` parameter: the page is rendered in a real browser and comes back as an image. `full_page=True` captures the whole page instead of the visible window (cut at 16,000 px); `format` is `"png"` (default) or `"jpeg"` (`"jpg"` accepted; anything else raises `ValueError` before a request is sent). It returns a `Screenshot` with `content` (the image bytes), `content_type`, `format` (from the `Content-Type`: a PNG over 10 MB comes back as a JPEG), `width`, `height`, `clipped`, `origin_status`, `session_changed` and a `save(path)` helper.

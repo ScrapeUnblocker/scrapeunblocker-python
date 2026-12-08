@@ -401,6 +401,7 @@ class AsyncClient(_AsyncPluginMethods):
         proxy_country: Optional[str] = None,
         hl: Optional[str] = None,
         gl: Optional[str] = None,
+        pages: Optional[int] = None,
     ) -> Any:
         """Search Google Local (Maps) and return the businesses as JSON."""
         return await self._post_json(
@@ -409,6 +410,7 @@ class AsyncClient(_AsyncPluginMethods):
             proxy_country=proxy_country,
             hl=hl,
             gl=gl,
+            pages=pages,
         )
 
     async def google_images(

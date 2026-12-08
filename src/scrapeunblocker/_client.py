@@ -628,11 +628,14 @@ class Client(_PluginMethods):
         proxy_country: Optional[str] = None,
         hl: Optional[str] = None,
         gl: Optional[str] = None,
+        pages: Optional[int] = None,
     ) -> Any:
         """Search Google Local (Maps) and return the businesses as JSON.
 
-        Returns up to ~20 businesses, each with name, rating, reviews, price,
-        category, address, hours and a top review snippet.
+        Returns about 20 businesses per result page, each with name, rating,
+        reviews, price, category, address, hours and a top review snippet.
+        ``pagesFetched`` in the response is how many result pages returned new
+        businesses (and were billed).
 
         Args:
             keyword: The search phrase, e.g. "coffee shops in chicago".
@@ -640,6 +643,10 @@ class Client(_PluginMethods):
                 location-sensitive, so set the market you want.
             gl: Google country of search (ISO-2 lowercase, e.g. "us").
             hl: Google UI language (e.g. "en", "de").
+            pages: How many result pages to fetch (1-10, ~20 businesses each),
+                merged into one ``results`` list without repeats. Each page
+                that returned new businesses is billed as one request; a
+                search can run out of results before ``pages``.
         """
         return self._post_json(
             "/maps/google-local",
@@ -647,6 +654,7 @@ class Client(_PluginMethods):
             proxy_country=proxy_country,
             hl=hl,
             gl=gl,
+            pages=pages,
         )
 
     def google_images(

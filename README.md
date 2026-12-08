@@ -205,7 +205,13 @@ serp = su.serp("best hiking boots", full_urls=True)
 local = su.google_local("coffee shops in chicago", proxy_country="US", gl="us")
 for biz in local["results"]:
     print(biz["name"], biz["rating"], biz["reviews"], biz["address"])
+
+# Up to 3 result pages (~20 businesses each), merged without repeats
+more = su.google_local("coffee shops in chicago", proxy_country="US", pages=3)
+print(len(more["results"]), "businesses from", more["pagesFetched"], "pages")
 ```
+
+`pages` takes 1-10 (default 1). Each page that returned new businesses is billed as one request; `pagesFetched` shows how many were.
 
 ## Google Images
 

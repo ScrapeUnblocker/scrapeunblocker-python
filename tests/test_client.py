@@ -388,6 +388,20 @@ def test_google_local():
     assert "keyword=coffee" in url
     assert "proxy_country=US" in url
     assert "gl=us" in url
+    assert "pages" not in url
+
+
+@respx.mock
+def test_google_local_pages():
+    route = respx.post(f"{BASE}/maps/google-local").mock(
+        return_value=httpx.Response(200, json={"results": [], "pagesFetched": 2})
+    )
+    with make_client() as su:
+        out = su.google_local("coffee shops in chicago", proxy_country="US", pages=3)
+    assert out["pagesFetched"] == 2
+    url = str(route.calls.last.request.url)
+    assert "pages=3" in url
+    assert "proxy_country=US" in url
 
 
 @respx.mock
