@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 (2026-12-09)
+
+- `serp()` (sync and async) takes the new `language` option: the language of the Google interface as a language code (`"de"`, `"fr"`, `"pt-BR"`, `"zh-TW"`, Google's `hl`); English when omitted. Google ranks by it too, so `language="de"` with `proxy_country="DE"` returns what a German user sees. The response has a new top-level `language` field with the language actually used. A value that is not a language code raises `ValidationError` (422). The parameter is only sent when set, so other requests are unchanged.
+- The `serp()` docstring and README list the new first-page blocks the API returns: `shortVideos`, `images`, `discussions` (social posts and forum threads), `relatedWebsites`, `hotels` and `sponsoredProducts` (shopping ads, `url` is `None`), plus `views` on `videos`. Each is `[]` when Google shows none, and every block is read the same way whatever language the page is in. `full_urls=True` now also follows the links of video, short video, discussion and related-website cards to the real page.
+
+No breaking changes.
+
 ## 0.25.0 (2026-12-08)
 
 - `google_local` (sync and async) takes `pages` (1-10, default 1): how many result pages to fetch, about 20 businesses each, merged into one `results` list without repeats. Each page that returned new businesses is billed as one request; `pagesFetched` in the response shows how many were. A search can run out of results before `pages`.

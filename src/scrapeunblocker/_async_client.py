@@ -378,12 +378,16 @@ class AsyncClient(_AsyncPluginMethods):
         wait_after_load: int = 0,
         captcha_pause: int = 0,
         full_urls: bool = False,
+        language: Optional[str] = None,
     ) -> Any:
         """Run a Google search and return the parsed SERP as JSON - the same
         result as :meth:`Client.serp` (organic results, ads, AI Overview and
-        the first page's other blocks). ``full_urls=True`` waits until Google
-        gives out every result's real URL (up to about 40 seconds longer);
-        see :meth:`Client.serp`."""
+        the first page's other blocks, among them shortVideos, images,
+        discussions, relatedWebsites, hotels and sponsoredProducts).
+        ``full_urls=True`` waits until Google gives out every result's real
+        URL (up to about 40 seconds longer); ``language`` (``"de"``,
+        ``"pt-BR"``, ...) sets the language of the Google interface, English
+        when omitted. See :meth:`Client.serp`."""
         return await self._post_json(
             "/serpApi",
             keyword=keyword,
@@ -392,6 +396,7 @@ class AsyncClient(_AsyncPluginMethods):
             wait_after_load=wait_after_load or None,
             captcha_pause=captcha_pause or None,
             full_urls=full_urls or None,
+            language=language,
         )
 
     async def google_local(

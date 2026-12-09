@@ -346,6 +346,7 @@ def test_serp():
     assert "keyword=hello" in url
     assert "pages_to_check=2" in url
     assert "full_urls" not in url
+    assert "language" not in url
 
 
 @respx.mock
@@ -360,6 +361,36 @@ def test_serp_full_urls():
     second = parse_qs(urlparse(str(route.calls[1].request.url)).query)
     assert first["full_urls"] == ["true"]
     assert "full_urls" not in second
+
+
+@respx.mock
+def test_serp_language():
+    route = respx.post(f"{BASE}/serpApi").mock(
+        return_value=httpx.Response(200, json={"organic": [], "language": "de"})
+    )
+    with make_client() as su:
+        out = su.serp("hello world", proxy_country="DE", language="de")
+        su.serp("hello world")
+    assert out["language"] == "de"
+    first = parse_qs(urlparse(str(route.calls[0].request.url)).query)
+    second = parse_qs(urlparse(str(route.calls[1].request.url)).query)
+    assert first["language"] == ["de"]
+    assert first["proxy_country"] == ["DE"]
+    assert "language" not in second
+
+
+@respx.mock
+async def test_async_serp_language():
+    route = respx.post(f"{BASE}/serpApi").mock(
+        return_value=httpx.Response(200, json={"organic": []})
+    )
+    async with AsyncClient(api_key="test-key") as su:
+        await su.serp("hello world", language="pt-BR")
+        await su.serp("hello world")
+    first = parse_qs(urlparse(str(route.calls[0].request.url)).query)
+    second = parse_qs(urlparse(str(route.calls[1].request.url)).query)
+    assert first["language"] == ["pt-BR"]
+    assert "language" not in second
 
 
 @respx.mock

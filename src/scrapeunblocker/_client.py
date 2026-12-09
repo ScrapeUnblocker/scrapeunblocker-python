@@ -585,17 +585,28 @@ class Client(_PluginMethods):
         wait_after_load: int = 0,
         captcha_pause: int = 0,
         full_urls: bool = False,
+        language: Optional[str] = None,
     ) -> Any:
         """Run a Google search and return the parsed SERP as JSON.
 
         The result has `organic` results and `topAds` / `bottomAds` (title,
         real url, description, position, displayedUrl, domain, favicon,
         sitelinks; organic adds source, date, rating, richSnippet and
-        thumbnail, ads advertiser), `aiOverview`, `totalResults`, and the first
-        page's other blocks: peopleAlsoAsk, relatedSearches,
-        relatedSearchLinks, knowledgeGraph, topStories, videos, localResults,
-        shoppingResults and spellingCorrection (each empty or None when Google
-        shows none).
+        thumbnail, ads advertiser), `aiOverview`, `totalResults`, the
+        `proxyCountry` and `language` actually used, and the first page's
+        other blocks: peopleAlsoAsk, relatedSearches, relatedSearchLinks,
+        knowledgeGraph, topStories, videos (title, url, platform, channel,
+        date, duration, views), shortVideos (title, url, platform, channel,
+        duration), images (title, url of the page, source, imageUrl),
+        discussions (social posts and forum threads: title, url, platform,
+        author, date, publishedAt, engagement, duration), localResults,
+        relatedWebsites (title, url, domain, source, ...), hotels (name,
+        price, priceRaw, currency, rating, ratingMax, reviews, stars, source,
+        url, ...), shoppingResults, sponsoredProducts (shopping ads: the
+        shoppingResults fields plus domain; url is None because an ad links
+        through Google's click tracker) and spellingCorrection (each empty or
+        None when Google shows none). Every block is read the same way
+        whatever ``language`` the page is in.
 
         Args:
             keyword: The search query.
@@ -609,7 +620,19 @@ class Client(_PluginMethods):
                 this flag the call returns sooner, and a result whose link
                 has not come yet has the site's home page as its ``url`` (or
                 a Google redirect link when Google shows no site). With it,
-                the call takes up to about 40 seconds longer. Billed the same.
+                the call takes up to about 40 seconds longer, and the links
+                of the page's video, short video, discussion and
+                related-website cards are followed to the real page as well.
+                Billed the same.
+            language: Language of the Google interface, as a language code:
+                ``"de"``, ``"fr"``, ``"pt-BR"``, ``"zh-TW"`` (Google's
+                ``hl``). English when omitted. It is more than the labels:
+                Google ranks by it too, so ``language="de"`` with
+                ``proxy_country="DE"`` returns what a German user sees
+                (German Wikipedia, the brand's German accounts). The
+                response's ``language`` says which language was used. A
+                value that is not a language code raises
+                :class:`ValidationError` (422).
         """
         return self._post_json(
             "/serpApi",
@@ -619,6 +642,7 @@ class Client(_PluginMethods):
             wait_after_load=wait_after_load or None,
             captcha_pause=captcha_pause or None,
             full_urls=full_urls or None,
+            language=language,
         )
 
     def google_local(
