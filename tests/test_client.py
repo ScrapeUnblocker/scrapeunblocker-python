@@ -436,6 +436,24 @@ def test_google_local_pages():
 
 
 @respx.mock
+def test_google_lens_tab_and_full_urls():
+    route = respx.post(f"{BASE}/images/google-lens").mock(
+        return_value=httpx.Response(200, json={"exactMatches": [], "totalMatches": 0})
+    )
+    with make_client() as su:
+        out = su.google_lens("https://example.com/photo.jpg", tab="exact", full_urls=True)
+        su.google_lens("https://example.com/photo.jpg")
+    assert out["exactMatches"] == []
+    first = parse_qs(urlparse(str(route.calls[0].request.url)).query)
+    second = parse_qs(urlparse(str(route.calls[1].request.url)).query)
+    assert first["tab"] == ["exact"]
+    assert first["full_urls"] == ["true"]
+    assert first["url"] == ["https://example.com/photo.jpg"]
+    assert "tab" not in second
+    assert "full_urls" not in second
+
+
+@respx.mock
 def test_google_images():
     route = respx.post(f"{BASE}/images/google-search").mock(
         return_value=httpx.Response(200, json={"results": []})

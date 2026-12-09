@@ -5552,6 +5552,8 @@ class _PluginMethods:
         gl: Optional[str] = None,
         hl: Optional[str] = None,
         max_results: Optional[int] = None,
+        tab: Optional[str] = None,
+        full_urls: Optional[bool] = None,
     ) -> Any:
         """Search Google Lens with an image URL.
 
@@ -5567,7 +5569,11 @@ class _PluginMethods:
         null). Shopping matches follow the country the request comes from - set
         `proxy_country` for a market (a US request is served from a European
         exit, where Google loads Lens matches; `proxyCountry` in the response
-        says which).
+        says which). `tab=exact` returns Lens's Exact matches instead, in
+        `exactMatches`: the pages that use this same image, each with `title`,
+        `url`, `domain`, `source` (site name), `date` when Google shows one,
+        the image's `width` and `height` on that page, `thumbnailUrl` and
+        `position`; `totalMatches` is how many the tab lists.
 
         Args:
             url: Public http(s) URL of the image to search with, e.g. a product
@@ -5578,8 +5584,20 @@ class _PluginMethods:
             gl: Optional Google market override (ISO-2). Default:
                 `proxy_country`, else 'us'.
             hl: Google UI language, e.g. 'en', 'de'. Default 'en'.
-            max_results: Optional cap on the visual matches returned (1-100;
-                default: all, usually ~60).
+            max_results: Optional cap on the matches returned (1-100; default:
+                all on the tab up to 100 - usually ~60 visual matches).
+            tab: Which Lens results to return: 'visual' (default) - the visual
+                matches, similar-looking images with the pages they are on;
+                'exact' - the Exact matches, the pages that use this same image
+                (any size or crop), returned in `exactMatches` (empty when Lens
+                finds no other page using the image).
+            full_urls: With tab=exact: wait longer for the matches' real page
+                URLs. Google releases a results page's links a few at a time.
+                Without this flag the call returns sooner, and a match whose
+                link has not come yet has a Google redirect link as its `url`
+                and `domain` null. With it, the call takes up to about 40
+                seconds longer and more matches carry their real URL. Billed
+                the same. API default: false.
 
         Calls ``POST /images/google-lens``.
         """
@@ -5590,6 +5608,8 @@ class _PluginMethods:
             gl=gl,
             hl=hl,
             max_results=max_results,
+            tab=tab,
+            full_urls=full_urls,
         )
 
     def gemini(
@@ -14671,6 +14691,8 @@ class _AsyncPluginMethods:
         gl: Optional[str] = None,
         hl: Optional[str] = None,
         max_results: Optional[int] = None,
+        tab: Optional[str] = None,
+        full_urls: Optional[bool] = None,
     ) -> Any:
         """Search Google Lens with an image URL.
 
@@ -14686,7 +14708,11 @@ class _AsyncPluginMethods:
         null). Shopping matches follow the country the request comes from - set
         `proxy_country` for a market (a US request is served from a European
         exit, where Google loads Lens matches; `proxyCountry` in the response
-        says which).
+        says which). `tab=exact` returns Lens's Exact matches instead, in
+        `exactMatches`: the pages that use this same image, each with `title`,
+        `url`, `domain`, `source` (site name), `date` when Google shows one,
+        the image's `width` and `height` on that page, `thumbnailUrl` and
+        `position`; `totalMatches` is how many the tab lists.
 
         Args:
             url: Public http(s) URL of the image to search with, e.g. a product
@@ -14697,8 +14723,20 @@ class _AsyncPluginMethods:
             gl: Optional Google market override (ISO-2). Default:
                 `proxy_country`, else 'us'.
             hl: Google UI language, e.g. 'en', 'de'. Default 'en'.
-            max_results: Optional cap on the visual matches returned (1-100;
-                default: all, usually ~60).
+            max_results: Optional cap on the matches returned (1-100; default:
+                all on the tab up to 100 - usually ~60 visual matches).
+            tab: Which Lens results to return: 'visual' (default) - the visual
+                matches, similar-looking images with the pages they are on;
+                'exact' - the Exact matches, the pages that use this same image
+                (any size or crop), returned in `exactMatches` (empty when Lens
+                finds no other page using the image).
+            full_urls: With tab=exact: wait longer for the matches' real page
+                URLs. Google releases a results page's links a few at a time.
+                Without this flag the call returns sooner, and a match whose
+                link has not come yet has a Google redirect link as its `url`
+                and `domain` null. With it, the call takes up to about 40
+                seconds longer and more matches carry their real URL. Billed
+                the same. API default: false.
 
         Calls ``POST /images/google-lens``.
         """
@@ -14709,6 +14747,8 @@ class _AsyncPluginMethods:
             gl=gl,
             hl=hl,
             max_results=max_results,
+            tab=tab,
+            full_urls=full_urls,
         )
 
     async def gemini(

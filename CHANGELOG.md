@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0 (2026-12-09)
+
+- `google_lens` (sync and async) takes two new options. `tab` picks which Lens results come back: `"visual"` (default) - the visual matches, as before; `"exact"` - Lens's Exact matches: the pages that use this same image (any size or crop), returned in `exactMatches`, each with `title`, `url`, `domain`, `source`, `date` when Google shows one, the image's `width` and `height` on that page, `thumbnailUrl` and `position`, with `totalMatches` for how many the tab lists. An image no other page uses returns an empty `exactMatches`. `full_urls=True` (with `tab="exact"`) waits up to about 40 seconds longer for the matches' real page URLs; without it, a match whose link has not come yet has a Google redirect link as its `url` and `domain` `None`. Billed the same. Both are only sent when set, so other requests are unchanged.
+
+No breaking changes.
+
 ## 0.26.0 (2026-12-09)
 
 - `serp()` (sync and async) takes the new `language` option: the language of the Google interface as a language code (`"de"`, `"fr"`, `"pt-BR"`, `"zh-TW"`, Google's `hl`); English when omitted. Google ranks by it too, so `language="de"` with `proxy_country="DE"` returns what a German user sees. The response has a new top-level `language` field with the language actually used. A value that is not a language code raises `ValidationError` (422). The parameter is only sent when set, so other requests are unchanged.
