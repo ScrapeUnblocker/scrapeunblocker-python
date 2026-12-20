@@ -7331,17 +7331,26 @@ class _PluginMethods:
         country, review count, `id`, `image`, `profileUrl`,
         `reviewsOfThisCompany`), `reply` (the company's response, with dates)
         and `date` / `experiencedDate` / `updatedDate`. Page with
-        `page`/`pages` (20 reviews per page), and filter with `stars`, `sort`
+        `page`/`pages` (20 reviews per page, each page fetched is billed as one
+        request: `pagesFetched`), and filter with `stars`, `sort`
         (recency/relevancy), `language`, `date`, `search`, `verified` or
-        `replies`.
+        `replies`. Without a login Trustpilot shows 10 pages (200 reviews) of
+        each filter combination; `pagination.reachablePages` says how many of
+        `totalPages` can be fetched, and splitting by `stars` or `search`
+        reaches older reviews.
 
         Args:
             company: The reviewed company's domain, e.g. 'www.nike.com' or
                 'nike.com'. A full site URL or a pasted Trustpilot review URL
                 is also accepted.
-            page: 1-based page to start from (20 reviews/page). API default: 1.
+            page: 1-based page to start from (20 reviews/page), up to 10:
+                Trustpilot shows no more of one filter combination without a
+                login. To reach more reviews, split the list with `stars`,
+                `search` or `language`. API default: 1.
             pages: How many consecutive pages to fetch from `page` onward (20
-                reviews each). Stops early at the last page. API default: 1.
+                reviews each). Stops early at the last page, or at page 10.
+                Each page fetched is billed as one request (`pagesFetched`).
+                API default: 1.
             stars: Only reviews with these star ratings (1, 2, 3, 4, 5).
                 Repeatable, e.g. stars=4&stars=5.
             sort: Ordering: recency, relevancy. Default 'recency' (newest
@@ -16470,17 +16479,26 @@ class _AsyncPluginMethods:
         country, review count, `id`, `image`, `profileUrl`,
         `reviewsOfThisCompany`), `reply` (the company's response, with dates)
         and `date` / `experiencedDate` / `updatedDate`. Page with
-        `page`/`pages` (20 reviews per page), and filter with `stars`, `sort`
+        `page`/`pages` (20 reviews per page, each page fetched is billed as one
+        request: `pagesFetched`), and filter with `stars`, `sort`
         (recency/relevancy), `language`, `date`, `search`, `verified` or
-        `replies`.
+        `replies`. Without a login Trustpilot shows 10 pages (200 reviews) of
+        each filter combination; `pagination.reachablePages` says how many of
+        `totalPages` can be fetched, and splitting by `stars` or `search`
+        reaches older reviews.
 
         Args:
             company: The reviewed company's domain, e.g. 'www.nike.com' or
                 'nike.com'. A full site URL or a pasted Trustpilot review URL
                 is also accepted.
-            page: 1-based page to start from (20 reviews/page). API default: 1.
+            page: 1-based page to start from (20 reviews/page), up to 10:
+                Trustpilot shows no more of one filter combination without a
+                login. To reach more reviews, split the list with `stars`,
+                `search` or `language`. API default: 1.
             pages: How many consecutive pages to fetch from `page` onward (20
-                reviews each). Stops early at the last page. API default: 1.
+                reviews each). Stops early at the last page, or at page 10.
+                Each page fetched is billed as one request (`pagesFetched`).
+                API default: 1.
             stars: Only reviews with these star ratings (1, 2, 3, 4, 5).
                 Repeatable, e.g. stars=4&stars=5.
             sort: Ordering: recency, relevancy. Default 'recency' (newest

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.1 (2026-12-20)
+
+- `trustpilot_reviews` documentation: without a login Trustpilot shows 10 pages (200 reviews) of each filter combination. A `page` above 10 is answered with a `400` (not billed) that says how to reach more reviews - split the list by `stars`, `search` or `language` - and the response's `pagination.reachablePages` tells how many of `totalPages` can be fetched. Each page fetched is billed as one request (`pagesFetched`). No code changes.
+
+No breaking changes.
+
 ## 0.27.0 (2026-12-09)
 
 - `google_lens` (sync and async) takes two new options. `tab` picks which Lens results come back: `"visual"` (default) - the visual matches, as before; `"exact"` - Lens's Exact matches: the pages that use this same image (any size or crop), returned in `exactMatches`, each with `title`, `url`, `domain`, `source`, `date` when Google shows one, the image's `width` and `height` on that page, `thumbnailUrl` and `position`, with `totalMatches` for how many the tab lists. An image no other page uses returns an empty `exactMatches`. `full_urls=True` (with `tab="exact"`) waits up to about 40 seconds longer for the matches' real page URLs; without it, a match whose link has not come yet has a Google redirect link as its `url` and `domain` `None`. Billed the same. Both are only sent when set, so other requests are unchanged.
