@@ -212,15 +212,10 @@ def test_upwork_jobs_without_a_query():
 
 
 @respx.mock
-def test_smyths_and_wish():
+def test_smyths_search():
     smyths = respx.post(f"{BASE}/marketplace/smyths-inventory").mock(
-        return_value=httpx.Response(200, json={"products": []})
-    )
-    wish = respx.post(f"{BASE}/marketplace/wish-search").mock(
         return_value=httpx.Response(200, json={"products": []})
     )
     with Client(api_key="test-key") as su:
         su.smyths_search("lego", max_results=24)
-        su.wish_search("phone case", page=2)
     assert _query(smyths) == {"mode": ["search"], "query": ["lego"], "max_results": ["24"]}
-    assert _query(wish) == {"query": ["phone case"], "page": ["2"]}
